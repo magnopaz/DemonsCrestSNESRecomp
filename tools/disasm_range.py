@@ -84,20 +84,29 @@ def main() -> int:
             pc += 1
             count += 1
             continue
+        # The addressing mode's suffix is part of the instruction: printing
+        # `ldy $E2D5` for `LDY $E2D5,X` turns a table lookup into a constant
+        # and every handler after it reads as a different program.
         operand = ""
         if insn.length > 1:
             if insn.mode in (s.IMM,):
                 operand = f" #${insn.operand:0{2 * (insn.length - 1)}X}"
-            elif insn.mode in (s.REL,):
+            elif insn.mode in (s.REL, s.REL16):
                 operand = f" ${insn.operand:04X}"
-            elif insn.mode in (s.REL16,):
-                operand = f" ${insn.operand:04X}"
-            elif insn.length == 4:
-                operand = f" ${insn.operand:06X}"
-            elif insn.length == 3:
-                operand = f" ${insn.operand:04X}"
+            elif insn.mode in (s.INDIR_Y,):
+                operand = f" (${insn.operand:02X}),Y"
+            elif insn.mode in (s.INDIR_LY,):
+                operand = f" [${insn.operand:02X}],Y"
+            elif insn.mode in (s.INDIR_DPX,):
+                operand = f" (${insn.operand:02X},X)"
+            elif insn.mode in (s.INDIR_X, s.INDIR):
+                operand = f" (${insn.operand:04X},X)" if insn.mode == s.INDIR_X \
+                    else f" (${insn.operand:04X})"
             else:
-                operand = f" ${insn.operand:02X}"
+                width = 6 if insn.length == 4 else 4 if insn.length == 3 else 2
+                suffix = {s.DP_X: ",X", s.DP_Y: ",Y", s.ABS_X: ",X",
+                          s.ABS_Y: ",Y", s.LONG_X: ",X"}.get(insn.mode, "")
+                operand = f" ${insn.operand:0{width}X}{suffix}"
         print(f"{bank:02X}:{pc:04X}  {rom[offset:offset + insn.length].hex(' '):<11} "
               f"{insn.mnem.lower():<6}{operand}")
         if insn.mnem.upper() == "SEP" and insn.length == 2:
